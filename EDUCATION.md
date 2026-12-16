@@ -17,17 +17,17 @@
 
 `createGuard("tokenadmin")` starts unpaused. The recovery name defaults to `eosio.msig`, and it must not equal the admin.
 
-Admin pauses. `paused` is true. `eosio.msig` unpauses. `paused` is false. The admin can also unpause. Alice cannot pause. Alice cannot unpause. Pausing twice throws `already paused`.
+Admin pauses. `paused` is true. `eosio.msig` unpauses. `paused` is false. The admin can also unpause. Alice cannot pause. `eosio.msig` cannot pause either. Alice cannot unpause. Pausing twice throws `already paused`.
 
-`transferGate` from Alice to Bob for `1n` does not throw while the guard is open. After pause, the same call throws `transfers paused`. Amount `0n` throws even when the guard is open (`amount must be a positive bigint`).
+`transferGate` from Alice to Bob for `1n` does not throw while the guard is open. After pause, the same call throws `transfers paused`. Amount `0n` throws even when the guard is open (`amount must be a positive bigint`). Amount `0n` while paused still throws `positive`, not `paused`. The amount check is first.
 
 ### Words
 
 | Word | Meaning here |
 | --- | --- |
 | Admin | The only name allowed to pause. Also allowed to unpause |
-| `eosio.msig` | The default second name allowed to unpause. Not a running multisig |
-| Pause | Sets a boolean. Does not freeze a table of balances, because there is no table |
+| `eosio.msig` | The default second name allowed to unpause. Not a running multisig. A custom name replaces it |
+| Pause | Sets a boolean on a new object. The object you passed in is unchanged |
 | `transferGate` | Checks names, distinct ends, positive amount, then the flag |
 
 ### Predict, then run
@@ -38,7 +38,7 @@ npm test
 
 1. Can the admin pause and also be the account that unpauses? (Yes. The test does that.)
 2. Does `transferGate` return a new balance? (No. It returns void. It only throws or does not.)
-3. Is a paused transfer rejected before or after a zero-amount check? (Look at the source order: names, from≠to, positive amount, then the flag. The paused test uses amount `1n`, so it reaches the flag.)
+3. Is a paused transfer rejected before or after a zero-amount check? (After. Names, from≠to, positive amount, then the flag. Amount `1n` reaches the flag. Amount `0n` does not.)
 
 ---
 
@@ -46,18 +46,20 @@ npm test
 
 `pause` refuses anyone who is not admin, and refuses a second pause.
 
-`unpause` allows admin **or** msig, and refuses a call when the flag is already false (`not paused`). The tests do not cover `not paused`. They cover a stranger unpausing a live pause (`only admin or msig may unpause`).
+`unpause` allows admin **or** the stored msig, and refuses a call when the flag is already false (`not paused`). The test `unpause while live is refused` locks that. A stranger unpausing a live pause is `only admin or msig may unpause`.
 
-`createGuard` refuses `admin === msig`. If those names were the same, "losing the admin key" and "the recovery key" would be the same loss. The tests use the default msig and never pass a custom one.
+`createGuard` refuses `admin === msig`. `createGuard("eosio.msig")` hits that with the default second argument. The test locks the one-argument form. If you pass `recover.msig`, only that name unpauses. `eosio.msig` does not, and it cannot pause either. The recovery name is a field. It is not a hardcoded freeze key.
 
-`transferGate` also refuses `from === to`. No test asserts that string. It refuses non-positive amounts. The zero test does. It does not look at a balance, a symbol, or a memo. A successful call means "the gate did not object," not "tokens moved."
+`transferGate` refuses `from === to`. The test `refuses from equal to to` locks that. It refuses non-positive amounts, including `-1n`. While paused, amount `0n` still throws `positive` before `paused`. Both the unit test and the composition file lock that order. It does not look at a balance, a symbol, or a memo. A successful call means "the gate did not object," not "tokens moved."
 
 ### Attack → test
 
 | Attack | Naive code | This lab | Test |
 | --- | --- | --- | --- |
 | Anyone freezes the token | Grief | `only admin may pause` | `non-admin cannot pause` |
-| Lost admin key, only admin can unpause | Permanent freeze | `eosio.msig` may unpause | `admin pauses; msig unpauses` |
+| Recovery name freezes the token | You cannot lift a halt you lost the key for | `only admin may pause` | `does not let the recovery name pause` |
+| Lost admin key, only admin can unpause | Permanent freeze | the stored msig may unpause | `admin pauses; msig unpauses` |
+| Code that only recognizes the string `eosio.msig` | A custom recovery name is ignored | only the field | `unpauses only the msig stored on the guard` |
 | Stranger clears the pause | They unstick a halt you still need | refused | `random account cannot unpause` |
 | Pause stacked twice | Confused boolean | `already paused` | `double pause refused` |
 | Transfer during halt | Drain continues | `transfers paused` | `blocks transfer when paused` |
@@ -82,8 +84,8 @@ Issuer, max supply, and balances are a different lab. A green pause test plus no
 
 ### Exercise
 
-1. `createGuard("eosio.msig")` with the default msig. What happens? (Throws `admin and msig must differ`. Derived. No test.)
-2. Unpause when already unpaused. What error? (`not paused`. Source. No test.)
+1. `createGuard("eosio.msig")` with the default msig. What happens? (Throws `admin and msig must differ`. Tested.)
+2. Unpause when already unpaused. What error? (`not paused`. Tested.)
 3. Write the one sentence this course forbids. ("Calling unpause as the string eosio.msig is a multisig proposal.")
 
 ---
