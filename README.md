@@ -1,6 +1,6 @@
 # Pause with an msig recovery path
 
-Educational guard: admin pauses user transfers; admin **or** `eosio.msig` unpauses. The string is not a live multisig. No balances move.
+Educational guard: admin pauses user transfers; admin **or** the stored recovery name unpauses. The default name is `eosio.msig`. A custom name replaces it. The recovery name cannot pause. The string is not a live multisig. No balances move.
 
 | Doc | Role |
 | --- | --- |
