@@ -82,4 +82,42 @@ describe("transferGate", () => {
     const g = createGuard("tokenadmin");
     assert.throws(() => transferGate(g, "alice", "alice", 1n), /must differ/);
   });
+
+  it("checks the amount before the pause flag", () => {
+    let g = createGuard("tokenadmin");
+    g = pause(g, "tokenadmin");
+    assert.throws(() => transferGate(g, "alice", "bob", 0n), /positive/);
+    assert.throws(() => transferGate(g, "alice", "bob", -1n), /positive/);
+  });
+});
+
+describe("recovery is a field, not a freeze key", () => {
+  it("refuses the one-argument form when admin is eosio.msig", () => {
+    assert.throws(() => createGuard("eosio.msig"), /must differ/);
+  });
+
+  it("does not let the recovery name pause", () => {
+    const g = createGuard("tokenadmin");
+    assert.throws(() => pause(g, "eosio.msig"), /only admin may pause/);
+  });
+
+  it("unpauses only the msig stored on the guard", () => {
+    let g = createGuard("tokenadmin", "recover.msig");
+    g = pause(g, "tokenadmin");
+    assert.throws(() => unpause(g, "eosio.msig"), /admin or msig/);
+    g = unpause(g, "recover.msig");
+    assert.equal(g.paused, false);
+  });
+
+  it("does not mutate the object you passed in", () => {
+    const live = createGuard("tokenadmin");
+    const halted = pause(live, "tokenadmin");
+    assert.equal(live.paused, false);
+    assert.equal(halted.paused, true);
+    assert.notEqual(live, halted);
+  });
+
+  it("refuses a name outside the Antelope charset", () => {
+    assert.throws(() => createGuard("Tokenadmin"), /bad account name/);
+  });
 });
