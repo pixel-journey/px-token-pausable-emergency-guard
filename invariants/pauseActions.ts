@@ -7,8 +7,8 @@
  * after a proposal — see the msig simulator lab.
  */
 
-import type { GuardState } from "./pause";
-import { assertName } from "./pause";
+import type { GuardState } from "./pause.ts";
+import { assertName } from "./pause.ts";
 
 export type Auth = { actor: string; permission: string };
 
