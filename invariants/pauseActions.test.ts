@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { createGuard, pause } from "./pause";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { createGuard, pause } from "./pause.ts";
 import {
   buildPauseAction,
   buildUnpauseAction,
   recoveryCannotPause,
-} from "./pauseActions";
+} from "./pauseActions.ts";
 
 describe("pauseActions", () => {
   it("allows admin pause and admin/msig unpause", () => {
@@ -15,19 +16,19 @@ describe("pauseActions", () => {
       state,
       caller: "tokenadmin",
     });
-    expect(p.ok).toBe(true);
+    assert.equal(p.ok, true);
     if (p.ok) {
-      expect(p.actions[0].name).toBe("pause");
-      expect(p.executed).toBe(false);
+      assert.equal(p.actions[0].name, "pause");
+      assert.equal(p.executed, false);
     }
 
-    expect(
+    assert.equal(
       buildPauseAction({
         contract: "token.pxj",
         state,
         caller: "eosio.msig",
       }).ok
-    ).toBe(false);
+    , false);
 
     const paused = pause(state, "tokenadmin");
     const u = buildUnpauseAction({
@@ -35,12 +36,12 @@ describe("pauseActions", () => {
       state: paused,
       caller: "eosio.msig",
     });
-    expect(u.ok).toBe(true);
+    assert.equal(u.ok, true);
     if (u.ok) {
-      expect(u.actions[0].name).toBe("unpause");
-      expect(u.notes.some((n) => n.includes("msig"))).toBe(true);
+      assert.equal(u.actions[0].name, "unpause");
+      assert.equal(u.notes.some((n) => n.includes("msig")), true);
     }
 
-    expect(recoveryCannotPause()).toBe(true);
+    assert.equal(recoveryCannotPause(), true);
   });
 });
